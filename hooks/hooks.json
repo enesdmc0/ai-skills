@@ -1,0 +1,51 @@
+{
+  "description": "Next.js fullstack development safety and quality hooks",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "prompt",
+            "prompt": "Command: $TOOL_INPUT.command\n\nEvaluate this bash command for safety:\n1. If it contains 'rm -rf' or 'rm -r': only allow for build artifacts (node_modules, .next, dist, build, coverage). DENY for source code directories (src/, app/, components/).\n2. If it contains 'git push --force' or 'git reset --hard': DENY and warn.\n3. If it contains 'DROP TABLE' or 'DELETE FROM' without WHERE: DENY.\n4. If it accesses files outside project directory: DENY.\n\nReturn 'approve' if safe, 'deny' if dangerous.",
+            "timeout": 15
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "prompt",
+            "prompt": "File: $TOOL_INPUT.file_path\n\nCheck if this is a sensitive file:\n1. .env, .env.local, .env.production → DENY (environment variables)\n2. credentials.json, secrets.*, *.pem, *.key → DENY (secrets)\n3. package-lock.json, pnpm-lock.yaml → DENY (auto-generated)\n4. Path traversal (..) → DENY\n\nReturn 'approve' if safe to edit, 'deny' if sensitive.",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "prompt",
+            "prompt": "Review the written/edited content: $TOOL_RESULT\n\nCheck for common issues:\n1. console.log statements left in code → warn to remove before commit\n2. Hardcoded API keys or secrets → strongly warn\n3. 'any' type usage in TypeScript → suggest specific types\n4. TODO/FIXME comments added → note them\n\nOnly mention issues found. If clean, stay silent.",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ${CLAUDE_PLUGIN_ROOT}/scripts/detect-project.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
